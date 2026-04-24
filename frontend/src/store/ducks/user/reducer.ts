@@ -10,7 +10,6 @@ export const initialUserState: UserState = {
 };
 
 export const userReducer = produce((draft: Draft<UserState>, action: UserActions) => {
-
     switch (action.type) {
         case UserActionsType.SET_USER_DATA:
             draft.data = action.payload;
@@ -166,7 +165,9 @@ export const userReducer = produce((draft: Draft<UserState>, action: UserActions
 
         case UserActionsType.SET_USER_FOLLOWING:
             if (draft.data) {
-                draft.data.followersCount = action.payload ? draft.data.followersCount + 1 : draft.data.followersCount - 1;
+                draft.data.followingCount = action.payload
+                    ? draft.data.followingCount + 1
+                    : draft.data.followingCount - 1;
                 draft.status = LoadingStatus.LOADED;
             }
             break;

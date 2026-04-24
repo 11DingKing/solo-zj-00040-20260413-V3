@@ -59,23 +59,36 @@ public class FollowerUserServiceImpl implements FollowerUserService {
         User authUser = authenticationService.getAuthenticatedUser();
         userServiceHelper.checkIsUserBlocked(user.getId(), authUser.getId());
 
-        if (followerUserRepository.isFollower(authUser.getId(), user.getId())) {
+        boolean isCurrentlyFollower = followerUserRepository.isFollower(authUser.getId(), user.getId());
+
+        if (isCurrentlyFollower) {
             followerUserRepository.unfollow(authUser.getId(), user.getId());
-            followerUserRepository.updateFollowingCount(false, user.getId());
-            followerUserRepository.updateFollowersCount(false, authUser.getId());
+            boolean isStillFollower = followerUserRepository.isFollower(authUser.getId(), user.getId());
+            if (!isStillFollower) {
+                followerUserRepository.updateFollowingCount(false, authUser.getId());
+                followerUserRepository.updateFollowersCount(false, user.getId());
+            }
             userRepository.unsubscribe(authUser.getId(), user.getId());
             followUserProducer.sendFollowUserEvent(user, authUser.getId(), false);
         } else {
             if (!user.isPrivateProfile()) {
+                boolean wasFollowerBefore = followerUserRepository.isFollower(authUser.getId(), user.getId());
                 followerUserRepository.follow(authUser.getId(), user.getId());
-                followerUserRepository.updateFollowingCount(true, user.getId());
-                followerUserRepository.updateFollowersCount(true, authUser.getId());
+                boolean isFollowerAfter = followerUserRepository.isFollower(authUser.getId(), user.getId());
+                if (!wasFollowerBefore && isFollowerAfter) {
+                    followerUserRepository.updateFollowingCount(true, authUser.getId());
+                    followerUserRepository.updateFollowersCount(true, user.getId());
+                }
                 followUserNotificationProducer.sendFollowUserNotificationEvent(authUser, user);
                 followUserProducer.sendFollowUserEvent(user, authUser.getId(), true);
                 return true;
             } else {
+                boolean wasRequesting = followerUserRepository.isFollowerRequest(user.getId(), authUser.getId());
                 followerUserRepository.addFollowerRequest(authUser.getId(), user.getId());
-                followerUserRepository.updateFollowerRequestsCount(true, user.getId());
+                boolean isRequestingAfter = followerUserRepository.isFollowerRequest(user.getId(), authUser.getId());
+                if (!wasRequesting && isRequestingAfter) {
+                    followerUserRepository.updateFollowerRequestsCount(true, user.getId());
+                }
                 followRequestUserProducer.sendFollowRequestUserEvent(user, authUser.getId(), true);
             }
         }
@@ -97,14 +110,23 @@ public class FollowerUserServiceImpl implements FollowerUserService {
         userServiceHelper.checkIsUserBlocked(user.getId(), authUserId);
         boolean hasUserFollowRequest;
 
-        if (followerUserRepository.isFollowerRequest(user.getId(), authUserId)) {
+        boolean isCurrentlyRequesting = followerUserRepository.isFollowerRequest(user.getId(), authUserId);
+
+        if (isCurrentlyRequesting) {
             followerUserRepository.removeFollowerRequest(authUserId, user.getId());
+            boolean isStillRequesting = followerUserRepository.isFollowerRequest(user.getId(), authUserId);
+            if (!isStillRequesting) {
+                followerUserRepository.updateFollowerRequestsCount(false, user.getId());
+            }
             hasUserFollowRequest = false;
         } else {
             followerUserRepository.addFollowerRequest(authUserId, user.getId());
+            boolean isRequestingAfter = followerUserRepository.isFollowerRequest(user.getId(), authUserId);
+            if (!isCurrentlyRequesting && isRequestingAfter) {
+                followerUserRepository.updateFollowerRequestsCount(true, user.getId());
+            }
             hasUserFollowRequest = true;
         }
-        followerUserRepository.updateFollowerRequestsCount(hasUserFollowRequest, user.getId());
         followRequestUserProducer.sendFollowRequestUserEvent(user, authUserId, hasUserFollowRequest);
         return userRepository.getUserById(user.getId(), UserProfileProjection.class).get();
     }
@@ -114,11 +136,22 @@ public class FollowerUserServiceImpl implements FollowerUserService {
     public String acceptFollowRequest(Long userId) {
         User user = userServiceHelper.getUserById(userId);
         User authUser = authenticationService.getAuthenticatedUser();
+
+        boolean wasRequesting = followerUserRepository.isFollowerRequest(authUser.getId(), user.getId());
         followerUserRepository.removeFollowerRequest(user.getId(), authUser.getId());
-        followerUserRepository.updateFollowerRequestsCount(false, user.getId());
+        boolean isStillRequesting = followerUserRepository.isFollowerRequest(authUser.getId(), user.getId());
+        if (wasRequesting && !isStillRequesting) {
+            followerUserRepository.updateFollowerRequestsCount(false, user.getId());
+        }
+
+        boolean wasFollower = followerUserRepository.isFollower(user.getId(), authUser.getId());
         followerUserRepository.follow(user.getId(), authUser.getId());
-        followerUserRepository.updateFollowingCount(true, user.getId());
-        followerUserRepository.updateFollowersCount(true, authUser.getId());
+        boolean isFollowerAfter = followerUserRepository.isFollower(user.getId(), authUser.getId());
+        if (!wasFollower && isFollowerAfter) {
+            followerUserRepository.updateFollowingCount(true, user.getId());
+            followerUserRepository.updateFollowersCount(true, authUser.getId());
+        }
+
         followRequestUserProducer.sendFollowRequestUserEvent(user, authUser.getId(), false);
         followUserProducer.sendFollowUserEvent(user, authUser.getId(), true);
         return String.format(UserSuccessMessage.USER_ACCEPTED, userId);
@@ -129,8 +162,14 @@ public class FollowerUserServiceImpl implements FollowerUserService {
     public String declineFollowRequest(Long userId) {
         User user = userServiceHelper.getUserById(userId);
         User authUser = authenticationService.getAuthenticatedUser();
+
+        boolean wasRequesting = followerUserRepository.isFollowerRequest(authUser.getId(), user.getId());
         followerUserRepository.removeFollowerRequest(user.getId(), authUser.getId());
-        followerUserRepository.updateFollowerRequestsCount(false, user.getId());
+        boolean isStillRequesting = followerUserRepository.isFollowerRequest(authUser.getId(), user.getId());
+        if (wasRequesting && !isStillRequesting) {
+            followerUserRepository.updateFollowerRequestsCount(false, user.getId());
+        }
+
         followRequestUserProducer.sendFollowRequestUserEvent(user, authUser.getId(), false);
         return String.format(UserSuccessMessage.USER_DECLINED, userId);
     }

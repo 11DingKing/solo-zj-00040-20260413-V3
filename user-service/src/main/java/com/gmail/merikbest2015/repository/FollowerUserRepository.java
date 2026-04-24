@@ -48,18 +48,18 @@ public interface FollowerUserRepository extends JpaRepository<User, Long> {
 
     @Query("""
             SELECT CASE WHEN count(user) > 0 THEN true ELSE false END FROM User user
-            LEFT JOIN user.followers follower
-            WHERE follower.id = :userId
+            LEFT JOIN user.following following
+            WHERE following.id = :userId
             AND user.id = :authUserId
             """)
     boolean isFollower(@Param("authUserId") Long authUserId, @Param("userId") Long userId);
 
     @Modifying
-    @Query(value = "INSERT INTO user_subscriptions (user_id, subscriber_id) VALUES (?1, ?2)", nativeQuery = true)
+    @Query(value = "INSERT INTO user_subscriptions (subscriber_id, user_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING", nativeQuery = true)
     void follow(@Param("authUserId") Long authUserId, @Param("userId") Long userId);
 
     @Modifying
-    @Query(value = "DELETE FROM user_subscriptions WHERE user_id = ?1 AND subscriber_id = ?2", nativeQuery = true)
+    @Query(value = "DELETE FROM user_subscriptions WHERE subscriber_id = ?1 AND user_id = ?2", nativeQuery = true)
     void unfollow(@Param("authUserId") Long authUserId, @Param("userId") Long userId);
 
     @Modifying
@@ -96,13 +96,7 @@ public interface FollowerUserRepository extends JpaRepository<User, Long> {
     void updateFollowerRequestsCount(@Param("increaseCount") boolean increaseCount, @Param("userId") Long userId);
 
     @Modifying
-    @Query(value = """
-            INSERT INTO user_follower_requests (follower_id, user_id)
-            SELECT * FROM (SELECT ?1, ?2) AS tmp
-            WHERE NOT EXISTS (
-               SELECT follower_id FROM user_follower_requests WHERE follower_id = ?1
-            ) LIMIT 1
-            """, nativeQuery = true)
+    @Query(value = "INSERT INTO user_follower_requests (follower_id, user_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING", nativeQuery = true)
     void addFollowerRequest(@Param("authUserId") Long authUserId, @Param("userId") Long userId);
 
     @Modifying

@@ -1,7 +1,8 @@
-import React, { FC, ReactElement, useState } from "react";
+import React, { FC, ReactElement, useCallback, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import Button from "@material-ui/core/Button/Button";
 import { useTranslation } from "react-i18next";
+import CircularProgress from "@material-ui/core/CircularProgress";
 
 import { useUnfollowButtonStyles } from "./UnfollowButtonStyles";
 import UnfollowModal from "../../UnfollowModal/UnfollowModal";
@@ -11,25 +12,58 @@ import { useModalWindow } from "../../../hook/useModalWindow";
 interface UnfollowButtonProps {
     userId: number;
     isPrivateProfile: boolean;
+    isFollower?: boolean;
     fullName: string;
     size?: "medium" | "large" | "small";
     isOpenUnfollowModal?: boolean;
 }
 
-const UnfollowButton: FC<UnfollowButtonProps> = (
-    {
-        userId,
-        isPrivateProfile,
-        fullName,
-        size,
-        isOpenUnfollowModal
-    }
-): ReactElement => {
+const DEBOUNCE_DELAY = 300;
+
+const UnfollowButton: FC<UnfollowButtonProps> = ({
+    userId,
+    isPrivateProfile,
+    isFollower = true,
+    fullName,
+    size,
+    isOpenUnfollowModal
+}): ReactElement => {
     const classes = useUnfollowButtonStyles();
     const dispatch = useDispatch();
     const { t } = useTranslation();
     const [btnText, setBtnText] = useState<string>(t("FOLLOWING", { defaultValue: "Following" }));
+    const [isLoading, setIsLoading] = useState(false);
+    const processingRef = useRef(false);
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { visibleModalWindow, onOpenModalWindow, onCloseModalWindow } = useModalWindow();
+
+    const executeUnfollow = useCallback((): void => {
+        if (processingRef.current) return;
+
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+        }
+
+        timeoutRef.current = setTimeout(() => {
+            if (processingRef.current) return;
+
+            processingRef.current = true;
+            setIsLoading(true);
+
+            try {
+                if (isPrivateProfile && !isFollower) {
+                    dispatch(processFollowRequest(userId));
+                } else {
+                    dispatch(unfollowUser({ userId }));
+                }
+            } finally {
+                setTimeout(() => {
+                    processingRef.current = false;
+                    setIsLoading(false);
+                }, 500);
+            }
+        }, DEBOUNCE_DELAY);
+    }, [dispatch, userId, isPrivateProfile, isFollower]);
 
     const handleClickOpenUnfollowModal = (event: React.MouseEvent<HTMLButtonElement>): void => {
         event.preventDefault();
@@ -37,10 +71,10 @@ const UnfollowButton: FC<UnfollowButtonProps> = (
     };
 
     const handleUnfollow = (): void => {
-        if (isPrivateProfile) {
-            dispatch(processFollowRequest(userId));
+        if (isPrivateProfile && !isFollower) {
+            executeUnfollow();
         } else {
-            dispatch(unfollowUser({ userId }));
+            executeUnfollow();
             onCloseModalWindow();
         }
     };
@@ -55,8 +89,9 @@ const UnfollowButton: FC<UnfollowButtonProps> = (
                 color="primary"
                 variant="contained"
                 size={size}
+                disabled={isLoading}
             >
-                {btnText}
+                {isLoading ? <CircularProgress size={16} color="inherit" /> : btnText}
             </Button>
             <UnfollowModal
                 fullName={fullName}

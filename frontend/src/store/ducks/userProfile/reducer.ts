@@ -26,9 +26,9 @@ export const userProfileReducer = produce((draft: Draft<UserProfileState>, actio
             if (draft.user) {
                 if (draft.user.id === action.payload.userId) {
                     draft.user.isFollower = action.payload.isFollower;
-                    draft.user.followingCount = action.payload.isFollower
-                        ? draft.user.followingCount + 1
-                        : draft.user.followingCount - 1;
+                    draft.user.followersCount = action.payload.isFollower
+                        ? draft.user.followersCount + 1
+                        : draft.user.followersCount - 1;
                     draft.loadingState = LoadingStatus.SUCCESS;
                 }
             }

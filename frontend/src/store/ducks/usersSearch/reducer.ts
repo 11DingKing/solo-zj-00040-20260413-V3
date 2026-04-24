@@ -34,15 +34,23 @@ export const usersSearchReducer = produce((draft: Draft<UsersSearchState>, actio
             const userIndex = draft.users.findIndex((user) => user.id === action.payload.userId);
             if (userIndex !== -1) draft.users[userIndex].isFollower = action.payload.isFollower;
             const followerIndex = draft.followers.findIndex((user) => user.id === action.payload.userId);
-            if (followerIndex !== -1) draft.followers[followerIndex].isFollower = action.payload.isFollower;
+            if (followerIndex !== -1) {
+                if (action.payload.isFollower) {
+                    draft.followers[followerIndex].isFollower = action.payload.isFollower;
+                } else {
+                    draft.followers.splice(followerIndex, 1);
+                }
+            }
             draft.loadingState = LoadingStatus.LOADED;
             break;
 
         case UsersSearchActionsType.SET_FOLLOW_REQUEST_TO_USERS_SEARCH_STATE:
             const followUserRequestIndex = draft.users.findIndex((user) => user.id === action.payload.userId);
-            if (followUserRequestIndex !== -1) draft.users[followUserRequestIndex].isWaitingForApprove = action.payload.isWaitingForApprove;
+            if (followUserRequestIndex !== -1)
+                draft.users[followUserRequestIndex].isWaitingForApprove = action.payload.isWaitingForApprove;
             const followerRequestIndex = draft.followers.findIndex((user) => user.id === action.payload.userId);
-            if (followerRequestIndex !== -1) draft.followers[followerRequestIndex].isWaitingForApprove = action.payload.isWaitingForApprove;
+            if (followerRequestIndex !== -1)
+                draft.followers[followerRequestIndex].isWaitingForApprove = action.payload.isWaitingForApprove;
             draft.loadingState = LoadingStatus.LOADED;
             break;
 
@@ -50,7 +58,8 @@ export const usersSearchReducer = produce((draft: Draft<UsersSearchState>, actio
             const userBlockIndex = draft.users.findIndex((user) => user.id === action.payload.userId);
             if (userBlockIndex !== -1) draft.users[userBlockIndex].isUserBlocked = action.payload.isUserBlocked;
             const followerBlockIndex = draft.followers.findIndex((user) => user.id === action.payload.userId);
-            if (followerBlockIndex !== -1) draft.followers[followerBlockIndex].isUserBlocked = action.payload.isUserBlocked;
+            if (followerBlockIndex !== -1)
+                draft.followers[followerBlockIndex].isUserBlocked = action.payload.isUserBlocked;
             draft.loadingState = LoadingStatus.LOADED;
             break;
 
