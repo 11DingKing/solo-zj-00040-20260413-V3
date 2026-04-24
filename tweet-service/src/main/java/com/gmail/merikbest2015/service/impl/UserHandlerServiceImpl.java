@@ -72,9 +72,11 @@ public class UserHandlerServiceImpl implements UserHandlerService {
         User authUser = userRepository.findById(Long.parseLong(authId)).get();
 
         if (followUserEvent.isUserFollow()) {
-            authUser.getFollowers().add(user);
+            authUser.getFollowing().add(user);
+            user.getFollowers().add(authUser);
         } else {
-            authUser.getFollowers().remove(user);
+            authUser.getFollowing().remove(user);
+            user.getFollowers().remove(authUser);
         }
     }
 
